@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Math Quest: Pengurangan Bersusun</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka+One&family=Quicksand:wght@500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Quicksand', sans-serif;
+            background-color: #f0fdf4;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            margin: 0;
+            padding: 20px;
+        }
+        .title-font { font-family: 'Fredoka One', cursive; }
+        .game-card {
+            background: white;
+            border-radius: 2.5rem;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+            width: 100%;
+            max-width: 500px;
+            padding: 35px;
+            position: relative;
+            border: 6px solid #d1fae5;
+        }
+        .math-grid {
+            display: grid;
+            grid-template-columns: repeat(7, 45px);
+            justify-content: end;
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 3.5rem;
+            font-weight: bold;
+            color: #1e293b;
+            line-height: 1.1;
+        }
+        .digit-cell {
+            width: 45px;
+            height: 65px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .missing-box {
+            width: 42px;
+            height: 58px;
+            border: 3px solid #10b981;
+            border-radius: 10px;
+            text-align: center;
+            font-size: 3rem;
+            font-family: inherit;
+            color: #059669;
+            background: #ecfdf5;
+            outline: none;
+            transition: all 0.2s;
+        }
+        .missing-box:focus {
+            background: white;
+            border-color: #047857;
+            box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.2);
+        }
+        .math-line {
+            grid-column: 1 / 8;
+            height: 4px;
+            background-color: #1e293b;
+            margin: 12px 0;
+            border-radius: 2px;
+        }
+        .minus-sign {
+            grid-column: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #94a3b8;
+            font-size: 2.5rem;
+        }
+        .shake { animation: shake 0.5s; }
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-10px); }
+            75% { transform: translateX(10px); }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="app" class="game-card">
+        <!-- Kontrol Atas -->
+        <div class="flex justify-between items-center mb-8">
+            <button onclick="toggleLang()" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 px-4 py-2 rounded-xl font-bold text-xs border border-emerald-200 transition">
+                <span id="lang-btn">English / Indonesia</span>
+            </button>
+            <div id="level-tag" class="bg-emerald-600 text-white px-4 py-1 rounded-full font-bold title-font text-sm">
+                Level 1 / 35
+            </div>
+            <div id="score-tag" class="font-bold text-emerald-600 text-sm">Skor: 0</div>
+        </div>
+
+        <h2 id="instruction" class="text-xl text-slate-700 font-bold mb-10 text-center">Temukan angka yang hilang:</h2>
+
+        <!-- Area Matematika Bersusun -->
+        <div class="flex justify-center mb-10">
+            <div id="math-grid" class="math-grid">
+                <!-- Konten dinamis dari JS -->
+            </div>
+        </div>
+
+        <div id="feedback" class="text-center h-8 mb-4 font-bold text-xl transition-all"></div>
+
+        <button onclick="checkAnswer()" class="w-full bg-emerald-500 hover:bg-emerald-600 text-white title-font text-2xl py-5 rounded-2xl shadow-lg transition active:scale-95 mb-8">
+            SUBMIT
+        </button>
+
+        <!-- Navigasi -->
+        <div class="flex justify-between items-center pt-6 border-t border-slate-100">
+            <button id="prev-btn" onclick="changeLevel(-1)" class="text-slate-400 font-bold hover:text-emerald-600 disabled:opacity-20 flex items-center gap-2">
+                ⬅ <span id="label-prev">Sebelumnya</span>
+            </button>
+            <button id="next-btn" onclick="changeLevel(1)" class="text-slate-400 font-bold hover:text-emerald-600 disabled:opacity-20 flex items-center gap-2">
+                <span id="label-next">Selanjutnya</span> ➡
+            </button>
+        </div>
+
+        <!-- Overlay Menang -->
+        <div id="win-screen" class="hidden absolute inset-0 bg-white rounded-2xl z-20 flex flex-col items-center justify-center text-center p-10">
+            <div class="text-8xl mb-6">🌟</div>
+            <h1 class="title-font text-4xl text-emerald-600 mb-2" id="win-title">Hebat!</h1>
+            <p class="text-slate-500 text-lg mb-10" id="win-desc">Kamu ahli dalam pengurangan bersusun!</p>
+            <button onclick="location.reload()" class="bg-emerald-600 text-white title-font px-10 py-4 rounded-2xl text-xl">MAIN LAGI</button>
+        </div>
+    </div>
+
+    <script>
+        let lang = 'id';
+        let currentLevel = 1;
+        let score = 0;
+        const totalLevels = 35;
+        let questions = [];
+
+        const i18n = {
+            id: {
+                instruct: "Ketik angka yang hilang:",
+                prev: "Sebelumnya",
+                next: "Selanjutnya",
+                correct: "Bagus! Benar ✨",
+                wrong: "Kurang tepat, coba lagi ❌",
+                score: "Skor",
+                winTitle: "Luar Biasa!",
+                winDesc: "Kamu telah menyelesaikan 35 soal pengurangan!",
+                empty: "Isi kotak dulu!"
+            },
+            en: {
+                instruct: "Type the missing digit:",
+                prev: "Previous",
+                next: "Next",
+                correct: "Great! Correct ✨",
+                wrong: "Not quite, try again ❌",
+                score: "Score",
+                winTitle: "Amazing!",
+                winDesc: "You completed 35 subtraction problems!",
+                empty: "Fill the box first!"
+            }
+        };
+
+        function generateQuestions() {
+            questions = [];
+            for (let i = 1; i <= totalLevels; i++) {
+                let n1, n2;
+                if (i <= 10) { // Menengah: 3 digit sederhana
+                    n1 = Math.floor(Math.random() * 600) + 400;
+                    n2 = Math.floor(Math.random() * 300) + 100;
+                } else if (i <= 25) { // Sulit: 4 digit dengan teknik meminjam
+                    n1 = Math.floor(Math.random() * 7000) + 3000;
+                    n2 = Math.floor(Math.random() * 2000) + 1000;
+                } else { // Sangat Sulit: 5 digit
+                    n1 = Math.floor(Math.random() * 70000) + 30000;
+                    n2 = Math.floor(Math.random() * 20000) + 10000;
+                }
+                const result = n1 - n2;
+                
+                // Pilih baris (0: atas, 1: bawah, 2: hasil)
+                const targetRow = Math.floor(Math.random() * 3);
+                const targetStr = [n1, n2, result][targetRow].toString();
+                // Pilih digit mana yang hilang
+                const digitIdx = Math.floor(Math.random() * targetStr.length);
+                const missingVal = targetStr[digitIdx];
+
+                questions.push({ n1, n2, result, targetRow, digitIdx, missingVal });
+            }
+        }
+
+        function render() {
+            const q = questions[currentLevel - 1];
+            const t = i18n[lang];
+            const grid = document.getElementById('math-grid');
+            grid.innerHTML = "";
+
+            document.getElementById('instruction').innerText = t.instruct;
+            document.getElementById('level-tag').innerText = `Level ${currentLevel} / ${totalLevels}`;
+            document.getElementById('score-tag').innerText = `${t.score}: ${score}`;
+            document.getElementById('label-prev').innerText = t.prev;
+            document.getElementById('label-next').innerText = t.next;
+            document.getElementById('feedback').innerText = "";
+
+            const buildRow = (num, isTarget, isN2) => {
+                const s = num.toString();
+                const cells = Array(7).fill("");
+                
+                for (let i = 0; i < s.length; i++) {
+                    const digit = s[s.length - 1 - i];
+                    const pos = 6 - i;
+                    
+                    if (isTarget && (s.length - 1 - i) === q.digitIdx) {
+                        cells[pos] = `<input type="text" id="answer-input" class="missing-box" maxlength="1" oninput="this.value=this.value.replace(/[^0-9]/g,'')">`;
+                    } else {
+                        cells[pos] = digit;
+                    }
+                }
+
+                if (isN2) cells[0] = "-";
+
+                cells.forEach(val => {
+                    const div = document.createElement('div');
+                    div.className = "digit-cell";
+                    if (val === "-") div.classList.add("text-slate-300");
+                    div.innerHTML = val;
+                    grid.appendChild(div);
+                });
+            };
+
+            buildRow(q.n1, q.targetRow === 0, false);
+            buildRow(q.n2, q.targetRow === 1, true);
+            
+            const line = document.createElement('div');
+            line.className = "math-line";
+            grid.appendChild(line);
+
+            buildRow(q.result, q.targetRow === 2, false);
+
+            document.getElementById('prev-btn').disabled = currentLevel === 1;
+            document.getElementById('next-btn').disabled = currentLevel === totalLevels;
+
+            setTimeout(() => {
+                const inp = document.getElementById('answer-input');
+                if (inp) inp.focus();
+            }, 50);
+        }
+
+        function checkAnswer() {
+            const userVal = document.getElementById('answer-input').value;
+            const q = questions[currentLevel - 1];
+            const t = i18n[lang];
+            const fb = document.getElementById('feedback');
+
+            if (userVal === "") {
+                fb.innerText = t.empty;
+                fb.className = "text-center h-8 mb-4 font-bold text-xl text-orange-500";
+                return;
+            }
+
+            if (userVal === q.missingVal) {
+                fb.innerText = t.correct;
+                fb.className = "text-center h-8 mb-4 font-bold text-xl text-emerald-500";
+                score += 10;
+                setTimeout(() => {
+                    if (currentLevel < totalLevels) {
+                        currentLevel++;
+                        render();
+                    } else {
+                        document.getElementById('win-screen').classList.remove('hidden');
+                    }
+                }, 1000);
+            } else {
+                fb.innerText = t.wrong;
+                fb.className = "text-center h-8 mb-4 font-bold text-xl text-rose-500";
+                document.getElementById('app').classList.add('shake');
+                setTimeout(() => document.getElementById('app').classList.remove('shake'), 500);
+            }
+        }
+
+        function changeLevel(d) {
+            currentLevel += d;
+            render();
+        }
+
+        function toggleLang() {
+            lang = lang === 'id' ? 'en' : 'id';
+            render();
+        }
+
+        generateQuestions();
+        render();
+    </script>
+</body>
+</html>
